@@ -37,6 +37,7 @@
 
         html,
         body {
+            isolation:isolate;
             margin: 0;
             padding: 0;
         }
@@ -52,6 +53,9 @@
             font-feature-settings: 'tnum' 1, 'cv11' 1;
             -webkit-font-smoothing: antialiased;
         }
+        body:before { content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 10% 28%,#4facfe55 1px,transparent 2px),radial-gradient(circle at 88% 72%,#10b98144 1.5px,transparent 3px),radial-gradient(ellipse at 90% 5%,#4facfe0c,transparent 50%);animation:ambiente-mapa 18s ease-in-out infinite alternate; }
+        @keyframes ambiente-mapa { from { opacity:.45;transform:translateY(0); } to { opacity:.85;transform:translateY(-8px); } }
+        @media(prefers-reduced-motion:reduce) { body:before { animation:none; } }
 
         /* ============================================
            HEADER
@@ -1555,6 +1559,7 @@
     <div class="statusbar" id="statusbar" data-state="online">
         <span class="status-dot" aria-hidden="true"></span>
         <span class="status-text" id="status-text">Conectando con la API de telemetría…</span>
+        <button type="button" onclick="actualizarDashboard()" style="padding:3px 9px;font-size:11px;flex-shrink:0;border-radius:8px;background:var(--bg-panel-2);color:var(--text-dim);border:1px solid var(--border);cursor:pointer;">Reintentar</button>
     </div>
 
     <footer class="institutional-footer">
@@ -1880,7 +1885,11 @@
         // ============================================
         // LOOP PRINCIPAL
         // ============================================
+        let ultimaRespuestaMapa=null;
+        let consultaMapaEnCurso=false;
         async function actualizarDashboard() {
+            if(consultaMapaEnCurso)return;
+            consultaMapaEnCurso=true;
             const statusbar = document.getElementById('statusbar');
             const statusText = document.getElementById('status-text');
             const clockValue = document.getElementById('clock-value');
@@ -1889,6 +1898,7 @@
                 const res = await fetch(API_URL, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
+                ultimaRespuestaMapa=new Date();
 
                 ultimasZonas = data.zonas || [];
                 const metricas = ultimasZonas
@@ -1949,7 +1959,11 @@
                 document.getElementById('fab-badge').style.display = 'none';
 
                 statusbar.dataset.state = 'offline';
-                statusText.textContent = 'Error de enlace · Verifique FastAPI y el simulador';
+                statusText.textContent = (navigator.onLine
+                    ? (e.message==='HTTP 503'?'Mantenimiento del sistema en curso':'Sin respuesta válida del servidor o de la red')
+                    : 'Sin conexión a la red') + (ultimaRespuestaMapa?' · Última conexión: '+ultimaRespuestaMapa.toLocaleTimeString('es-MX'):'');
+            } finally {
+                consultaMapaEnCurso=false;
             }
         }
 
